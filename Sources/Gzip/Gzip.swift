@@ -32,6 +32,15 @@ public enum Gzip: Sendable {
     public static func decode(_ bytes: Bytes) throws(GzipError) -> Bytes {
         try Decoder.decode(bytes)
     }
+
+    /// Decodes a gzip stream, refusing to produce more than `maxOutput` bytes.
+    ///
+    /// Use this for input from a peer: a few kilobytes of gzip can expand to gigabytes.
+    /// The limit is checked while inflating, before the output is stored, and exceeding it
+    /// throws ``GzipError/malformedDeflate(_:)`` with `DeflateError.outputTooLarge`.
+    public static func decode(_ bytes: Bytes, maxOutput: Int) throws(GzipError) -> Bytes {
+        try Decoder.decode(bytes, maxOutput: maxOutput)
+    }
 }
 
 extension Gzip {
