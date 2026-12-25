@@ -11,7 +11,8 @@ import CRC
 /// in v0.2 alongside the encoder once swift-deflate exposes the
 /// consumed-byte count.
 enum Decoder {
-    static func decode(_ bytes: Bytes) throws(GzipError) -> Bytes {
+    /// `maxOutput` limits the decompressed size; `nil` means no limit.
+    static func decode(_ bytes: Bytes, maxOutput: Int? = nil) throws(GzipError) -> Bytes {
         let raw = bytes.storage
         if raw.count < 18 {  // 10-byte header + 8-byte trailer minimum
             throw .truncated
@@ -83,7 +84,15 @@ enum Decoder {
         }
         let decompressed: Bytes
         do {
-            decompressed = try Deflate.inflate(bodyBytes)
+            if let maxOutput {
+                // The streaming decoder checks the limit while it decodes, before storing
+                // output, so a small bomb can't allocate past it.
+                var inflater = Deflate.Streaming.Decoder(maxOutput: maxOutput)
+                inflater.update(bodyBytes)
+                decompressed = try inflater.finish()
+            } else {
+                decompressed = try Deflate.inflate(bodyBytes)
+            }
         } catch {
             throw .malformedDeflate(error)
         }
